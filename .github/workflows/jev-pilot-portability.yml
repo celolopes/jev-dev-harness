@@ -1,0 +1,26 @@
+name: JEV pilot portability
+on:
+  pull_request:
+    paths:
+      - 'bin/jev-codex-pilot.mjs'
+      - 'tests/cli/codex-pilot.test.ts'
+      - 'package-lock.json'
+      - '.github/workflows/jev-pilot-portability.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test -- tests/cli/codex-pilot.test.ts
