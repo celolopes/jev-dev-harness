@@ -1,0 +1,2 @@
+bin/jev-codex-pilot.mjs text eol=lf
+tests/cli/codex-pilot.test.ts text eol=lf
