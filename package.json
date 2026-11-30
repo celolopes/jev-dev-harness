@@ -1,16 +1,16 @@
 {
   "name": "jev-dev-harness",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "engines": {
     "node": ">=22"
   },
   "jevUpdate": {
     "schemaVersion": 1,
     "reasons": [
-      "Restore CLI startup through extensionless npm executable links on Linux, including npm exec"
+      "Add an opt-in MCP transport preview for the synthetic Antigravity to Codex handoff pilot"
     ],
     "requirements": [
-      "No configuration or rule file migration is required",
+      "Existing JEV MCP settings do not change; the preview uses a separate server entry only if you opt in",
       "Safety Pro Engine RC3 accepts harness 0.2.14 and 0.2.15 only; keep its trusted runtime separate"
     ]
   },

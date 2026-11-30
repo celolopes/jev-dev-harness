@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.20 - 2026-11-30
+
+- Add a separate, opt-in MCP transport preview for the synthetic Antigravity to Codex pilot. It exposes a proposal and a preview result without starting Codex, creating a session, or writing a diff.
+- The preview was manually checked on Windows in VS Code and Antigravity Desktop and CLI. The protocol passed automated CI on Windows, macOS, and Linux; macOS client testing was not performed.
+- The synthetic Linux-guest runner remains experimental, requires a human terminal approval, and was tested with a fake worker only. This is not a live Gemini to Codex validation. The default JEV MCP entry and configuration are unchanged.
+
 ## 0.2.19 - 2026-11-26
 
 - Fix silent CLI startup through extensionless npm executable links on Linux.
