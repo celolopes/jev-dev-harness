@@ -18,6 +18,10 @@ const PROMPT = 'Synthetic JEV pilot. Edit only format.mjs: trim the input before
   'Use the exact line: ' + AFTER + 'Do not create other files or access anything outside the fixture.';
 const MARKER = 'jev-codex-pilot-v1\n';
 
+function requireLinuxWorker() {
+  if (process.platform !== 'linux') throw new Error('The pilot worker requires an isolated Linux environment');
+}
+
 async function readSmall(file, limit) {
   // NOFOLLOW rejects symlinks; NONBLOCK prevents hanging on a FIFO before fstat.
   const handle = await fs.open(file, F.O_RDONLY | F.O_NOFOLLOW | F.O_NONBLOCK);
@@ -45,6 +49,7 @@ export async function privateDir(dir) {
 }
 
 export async function createSession() {
+  requireLinuxWorker();
   const dir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'jev-codex-pilot-'));
   await fs.writeFile(path.join(dir, 'session'), MARKER, { flag: 'wx', mode: 0o600 });
   return dir;
@@ -115,6 +120,7 @@ function runWorker({ binary, cwd, home, authHome, timeout }) {
 
 /** Internal runner. The executable is trusted operator input; not available via MCP. */
 export async function executeSynthetic(dir, { binary, authHome, timeout = 120_000 }) {
+  requireLinuxWorker();
   dir = await sessionDir(dir);
   authHome = await privateDir(authHome);
   if (!binary || !path.isAbsolute(binary)) throw new Error('Provide the absolute path to the official Codex CLI');
@@ -147,16 +153,23 @@ export async function executeSynthetic(dir, { binary, authHome, timeout = 120_00
   return result;
 }
 
-async function startServer(dir) {
-  dir = await sessionDir(dir);
+async function startServer({ dir, preview = false }) {
+  if (!preview) {
+    requireLinuxWorker();
+    dir = await sessionDir(dir);
+  }
   const { Server } = await import('@modelcontextprotocol/sdk/server/index.js');
   const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { CallToolRequestSchema, ListToolsRequestSchema, McpError, ErrorCode } =
     await import('@modelcontextprotocol/sdk/types.js');
   const server = new Server({ name: 'jev-codex-pilot', version: '1.0.0' }, { capabilities: { tools: {} } });
   const definitions = [
-    ['jev_codex_pilot_propose', 'Describe the fixed synthetic Codex pilot. Requires a separate human terminal approval; does not execute.'],
-    ['jev_codex_pilot_result', 'Read the verified synthetic pilot receipt. Does not execute or modify files.'],
+    ['jev_codex_pilot_propose', preview
+      ? 'Describe the example in transport-only preview. No execution is available.'
+      : 'Describe the fixed synthetic Codex pilot. Requires a separate human terminal approval; does not execute.'],
+    ['jev_codex_pilot_result', preview
+      ? 'Report that this transport-only preview does not execute or produce a receipt.'
+      : 'Read the verified synthetic pilot receipt. Does not execute or modify files.'],
   ];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: definitions.map(([name, description]) => ({
@@ -169,8 +182,10 @@ async function startServer(dir) {
     }
     try {
       const value = params.name === 'jev_codex_pilot_propose'
-        ? { task: TASK, summary: 'Trim a synthetic input before uppercasing', approval: 'operator-terminal', executed: false }
-        : await readResult(dir);
+        ? { task: TASK, summary: 'Trim a synthetic input before uppercasing',
+            approval: preview ? 'not-available-in-preview' : 'operator-terminal', executed: false,
+            ...(preview ? { mode: 'transport-preview' } : {}) }
+        : preview ? { ...receipt('preview-only'), mode: 'transport-preview' } : await readResult(dir);
       return { content: [{ type: 'text', text: JSON.stringify(value) }] };
     } catch {
       return { isError: true, content: [{ type: 'text', text: 'Pilot receipt unavailable or invalid' }] };
@@ -180,17 +195,21 @@ async function startServer(dir) {
 }
 
 async function main() {
-  if (process.platform !== 'linux') throw new Error('Pilot supports Linux only');
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: { session: { type: 'string' }, 'codex-bin': { type: 'string' }, 'auth-home': { type: 'string' } },
   });
-  if (positionals.length !== 1) throw new Error('Expected init, serve, or run');
+  if (positionals.length !== 1) throw new Error('Expected preview, init, serve, or run');
   const [action] = positionals;
+  if (action === 'preview' && Object.keys(values).length === 0) {
+    await startServer({ preview: true });
+    return;
+  }
+  requireLinuxWorker();
   if (action === 'init' && Object.keys(values).length === 0) {
     console.log(await createSession());
   } else if (action === 'serve' && Object.keys(values).length === 1 && values.session) {
-    await startServer(values.session);
+    await startServer({ dir: values.session });
   } else if (action === 'run' && values.session && values['codex-bin'] && values['auth-home']) {
     if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Approval requires an interactive terminal');
     const rl = createInterface({ input: process.stdin, output: process.stdout });

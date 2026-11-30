@@ -97,3 +97,50 @@ describe.skipIf(process.platform !== "linux")("synthetic Codex delegation pilot"
     await expect(readResult(session)).rejects.toThrow();
   });
 });
+
+describe("portable pilot MCP preview", () => {
+  const cli = path.resolve("bin/jev-codex-pilot.mjs");
+
+  it("exercises real stdio without a session or verified receipt", async () => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "jev-preview-"));
+    const client = new Client({ name: "pilot-preview-test", version: "1" });
+    const transport = new StdioClientTransport({
+      command: process.execPath, args: [cli, "preview"], cwd,
+    });
+    try {
+      await client.connect(transport);
+      expect((await client.listTools()).tools.map(tool => tool.name)).toEqual([
+        "jev_codex_pilot_propose", "jev_codex_pilot_result",
+      ]);
+      expect(await client.callTool({ name: "jev_codex_pilot_propose" })).toMatchObject({
+        content: [{ type: "text", text: expect.stringContaining('"executed":false') }],
+      });
+      expect(await client.callTool({ name: "jev_codex_pilot_result" })).toMatchObject({
+        content: [{ type: "text", text: expect.stringContaining('"status":"preview-only"') }],
+      });
+      await expect(client.callTool({ name: "jev_codex_pilot_propose", arguments: { command: "not permitted" } })).rejects.toThrow();
+      expect(await fs.readdir(cwd)).toEqual([]);
+    } finally {
+      await client.close();
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects session and executor arguments in preview", () => {
+    const result = spawnSync(process.execPath, [cli, "preview", "--session", "unused"], { input: "" });
+    expect(result.status).toBe(1);
+  });
+
+  it.skipIf(process.platform === "linux")("does not create a worker session on other OSes", async () => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "jev-preview-"));
+    try {
+      const result = spawnSync(process.execPath, [cli, "init"], {
+        cwd, env: { ...process.env, TMPDIR: cwd, TEMP: cwd, TMP: cwd },
+      });
+      expect(result.status).toBe(1);
+      expect(await fs.readdir(cwd)).toEqual([]);
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
+});

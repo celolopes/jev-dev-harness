@@ -1,10 +1,48 @@
 # Experimental Antigravity → Codex handoff
 
-This is an opt-in Linux-only pilot, not a native Orchestrator model, a general
-delegation API, or a change to the existing JEV MCP server. Use a disposable
-Linux VM without host mounts, production credentials, or real repositories.
-The pilot uses one generated, synthetic fixture; arbitrary projects, prompts,
-commands, environment variables, and executor selection are not supported.
+This is an opt-in pilot, not a native Orchestrator model, a general
+delegation API, or a change to the existing JEV MCP server.
+
+## Native Windows, macOS and Linux: MCP transport preview
+
+From a checkout with Node 22+ and locked dependencies installed, configure
+your MCP client to launch the absolute path to Node with arguments
+`["/absolute/path/to/bin/jev-codex-pilot.mjs", "preview"]`. Use the absolute
+Windows paths for a native Windows client; double backslashes in JSON.
+The preview does not create a session, access an existing receipt, or run a
+model or worker. It does not require provider credentials.
+
+For VS Code, add this to `.vscode/mcp.json` in a disposable test workspace
+(replace the paths):
+
+```json
+{
+  "servers": {
+    "jev-codex-pilot-preview": {
+      "type": "stdio",
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/bin/jev-codex-pilot.mjs", "preview"]
+    }
+  }
+}
+```
+
+Start the server from **MCP: List Servers**, then explicitly request the two
+tools in the client. Antigravity uses its `mcpServers` configuration (example
+below); for other CLI clients, register the same command and arguments using
+their local stdio MCP configuration. Do not enable automatic approval or
+forward account credentials. The acceptance checks for each client are:
+two tools listed, proposal explicitly unexecuted, result `preview-only`
+with no diff, and extra tool arguments rejected. The automated SDK tests
+check the protocol; they do not certify behavior in a named editor or CLI.
+
+## Authenticated execution: Linux guest only
+
+Use a disposable Linux VM without host mounts, production credentials, or
+real repositories. The pilot uses one generated, synthetic fixture; arbitrary
+projects, prompts, commands, environment variables, and executor selection are
+not supported. Windows or macOS users can use a Linux guest for this part;
+the native preview is not a substitute for an end-to-end run.
 
 1. In the VM, use Node 22+, the pinned repository dependencies and a trusted
    installation of the official Codex CLI. The CLI must support the flags in
