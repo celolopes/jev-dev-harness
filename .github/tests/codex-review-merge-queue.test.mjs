@@ -74,3 +74,14 @@ test('waits for a clean review and rechecks pull request evidence before passing
   assert.equal(reads, 3);
   await assert.rejects(verifyQueueReview(queued, runtime, fake({ snapshots: [pr, { ...pr, head: { sha: groupSha } }] }), quiet), /head changed/);
 });
+
+test('validates the stable JEV repository ID on transfer, not a pilot or lookalike', async () => {
+  const former = 'celolopes/jev-dev-harness';
+  const sameRepo = { ...repository, full_name: former };
+  const oldSnapshot = { ...pr, base: { ...pr.base, repo: sameRepo } };
+  await verifyQueueReview({ ...pull, repository: sameRepo, pull_request: oldSnapshot },
+    { ...pullRuntime, repo: former }, fake({ snapshots: [oldSnapshot] }), quiet);
+  const pilot = { id: 1483768471, full_name: 'jev-merge-queue-lab/queue-pilot' };
+  assert.throws(() => reviewTarget({ ...queued, repository: pilot }, { ...runtime, repo: pilot.full_name }), /Unexpected repository/);
+  assert.throws(() => reviewTarget(queued, { ...runtime, repo: former }), /Unexpected repository/);
+});
