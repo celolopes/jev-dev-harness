@@ -636,6 +636,8 @@ Create a `.env` file or export environment variables:
 
 ## 🧪 Testing
 
+For pull requests targeting the main branch, the required Jev CI check runs the build, type checks, tests, and offline lint.
+
 GitHub Actions runs release metadata checks, typechecking, build, tests and
 deterministic semantic lint automatically on pushes and pull requests. These jobs
 do not receive provider API secrets; semantic lint uses `--no-jev --advisory`.
