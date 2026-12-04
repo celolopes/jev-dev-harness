@@ -6,7 +6,7 @@ const context = 'Codex Code Review / current commit';
 const botId = 199175422;
 const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const name = process.env.GITHUB_EVENT_NAME;
-if (process.env.GITHUB_REPOSITORY !== repo) process.exit(0);
+if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_REF !== 'refs/heads/main') process.exit(0);
 let number;
 if (name === 'pull_request_target' && isPullRequestReviewEvent(event)) number = event.number;
 if (name === 'issue_comment' && event.issue?.pull_request && event.comment?.user?.id === botId) {
@@ -16,8 +16,8 @@ if (name === 'workflow_dispatch' && /^[1-9]\d*$/.test(event.inputs?.pull_request
   number = Number(event.inputs.pull_request);
 }
 if (!Number.isSafeInteger(number) || number < 1) process.exit(0);
-const { GH_TOKEN } = process.env;
-if (!GH_TOKEN) throw new Error('GitHub token not configured');
+const { GH_TOKEN, JEV_REVIEW_APP_TOKEN } = process.env;
+if (!GH_TOKEN || !JEV_REVIEW_APP_TOKEN) throw new Error('Read and dedicated publisher tokens are required');
 
 async function request(path, data) {
   const res = await fetch('https://api.github.com/repos/' + repo + path, {
@@ -26,7 +26,7 @@ async function request(path, data) {
     signal: AbortSignal.timeout(15000),
     headers: {
       Accept: 'application/vnd.github+json',
-      Authorization: 'Bearer ' + GH_TOKEN,
+      Authorization: 'Bearer ' + (data ? JEV_REVIEW_APP_TOKEN : GH_TOKEN),
       'X-GitHub-Api-Version': '2022-11-28',
       'Content-Type': 'application/json',
     },
