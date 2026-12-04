@@ -2,7 +2,9 @@ name: Jev CI
 
 on:
   pull_request:
-    branches: [main, master]
+    branches: [main, master, jev-queue-proof-20261204]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   workflow_dispatch:
@@ -45,9 +47,16 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             range="origin/${BASE_REF}...HEAD"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            if [[ ! "$MERGE_GROUP_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$MERGE_GROUP_BASE_SHA" HEAD; then
+              echo "Invalid merge-group base commit." >&2
+              exit 1
+            fi
+            range="${MERGE_GROUP_BASE_SHA}...HEAD"
           else
             range="HEAD~1"
           fi
