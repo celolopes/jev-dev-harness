@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateReview } from '../scripts/codex-review-result.mjs';
+import { evaluateReview, isPullRequestReviewEvent } from '../scripts/codex-review-result.mjs';
 
 const head = 'a'.repeat(40);
 const old = 'b'.repeat(40);
@@ -34,4 +34,11 @@ test('fails closed for ambiguous, absent, or malformed Code Review findings', ()
   assert.equal(evaluateReview([code({ ...clear, has_any_findings: null })], head).state, 'pending');
   assert.equal(evaluateReview([summary({ security_review: clear })], head).state, 'pending');
   assert.equal(evaluateReview([code(clear, { body: '<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 no -->' })], head).state, 'pending');
+});
+
+test('rechecks when a PR base branch changes, but not for title or body edits', () => {
+  assert.equal(isPullRequestReviewEvent({ action: 'edited', changes: { base: { ref: { from: 'develop' } } } }), true);
+  assert.equal(isPullRequestReviewEvent({ action: 'edited', changes: { title: { from: 'old' } } }), false);
+  assert.equal(isPullRequestReviewEvent({ action: 'synchronize' }), true);
+  assert.equal(isPullRequestReviewEvent({ action: 'closed' }), false);
 });

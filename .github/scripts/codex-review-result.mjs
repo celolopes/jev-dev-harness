@@ -28,3 +28,9 @@ export function evaluateReview(comments, head) {
   }
   return { state: 'success', description: 'Codex Code Review completed with no findings on this commit' };
 }
+
+export function isPullRequestReviewEvent(event) {
+  if (event?.action === 'edited') return event.changes?.base?.ref != null;
+  return ['opened', 'reopened', 'synchronize', 'ready_for_review', 'converted_to_draft']
+    .includes(event?.action);
+}

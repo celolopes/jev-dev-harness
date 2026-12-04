@@ -1,15 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { evaluateReview } from './codex-review-result.mjs';
+import { evaluateReview, isPullRequestReviewEvent } from './codex-review-result.mjs';
 
 const repo = 'celolopes/jev-dev-harness';
 const context = 'Codex Code Review / current commit';
 const botId = 199175422;
-const allowed = new Set(['opened', 'reopened', 'synchronize', 'ready_for_review', 'converted_to_draft']);
 const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
 const name = process.env.GITHUB_EVENT_NAME;
 if (process.env.GITHUB_REPOSITORY !== repo) process.exit(0);
 let number;
-if (name === 'pull_request_target' && allowed.has(event.action)) number = event.number;
+if (name === 'pull_request_target' && isPullRequestReviewEvent(event)) number = event.number;
 if (name === 'issue_comment' && event.issue?.pull_request && event.comment?.user?.id === botId) {
   number = event.issue.number;
 }
