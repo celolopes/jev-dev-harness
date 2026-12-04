@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { evaluateReview, isPullRequestReviewEvent } from './codex-review-result.mjs';
+import { baseBranchNeverChanged, includesCurrentMain, readAllPages } from './codex-review-eligibility.mjs';
 
 const repo = 'celolopes/jev-dev-harness';
 const context = 'Codex Code Review / current commit';
@@ -49,18 +50,44 @@ const report = (verdict) => request('/statuses/' + sha, {
 });
 await report({ state: 'pending', description: 'Checking official Codex Code Review for this commit' });
 if (pr.draft) process.exit(0);
-let comments = [];
-let exhausted = false;
-for (let page = 1; page <= 10; page++) {
-  const batch = await request('/issues/' + number + '/comments?per_page=100&page=' + page);
-  if (!Array.isArray(batch)) throw new Error('Invalid GitHub comment response');
-  comments = comments.concat(batch);
-  if (batch.length < 100) { exhausted = true; break; }
+const issue = '/issues/' + number;
+const timeline = () => readAllPages((page, size) =>
+  request(issue + '/timeline?per_page=' + size + '&page=' + page)
+);
+const targetChanged = { state: 'failure', description: 'Base branch changed; open a fresh PR targeting main' };
+if (!baseBranchNeverChanged(await timeline())) {
+  await report(targetChanged);
+  process.exit(0);
 }
-if (!exhausted) throw new Error('Unable to verify all comments; leaving the status pending');
+
+const getMain = async () => {
+  const ref = await request('/git/ref/heads/main');
+  if (ref?.ref !== 'refs/heads/main' || ref.object?.type !== 'commit' ||
+      typeof ref.object.sha !== 'string' || !/^[a-f0-9]{40}$/.test(ref.object.sha)) {
+    throw new Error('Unable to verify the current main SHA; leaving the status pending');
+  }
+  return ref.object.sha;
+};
+const main = await getMain();
+if (pr.base?.sha !== main) process.exit(0);
+const comparison = await request('/compare/' + main + '...' + sha + '?per_page=1');
+if (!includesCurrentMain(comparison, main)) {
+  await report({ state: 'pending', description: 'Update this PR with the current main before review' });
+  process.exit(0);
+}
+
+const comments = await readAllPages((page, size) =>
+  request(issue + '/comments?per_page=' + size + '&page=' + page)
+);
 const result = evaluateReview(comments, sha);
 const latest = await getPR();
-if (onMain(latest) && !latest.draft && latest.head?.sha === sha) {
-  await report(result);
-  console.log(result.state + ': ' + result.description);
+if (!onMain(latest) || latest.draft || latest.head?.sha !== sha || latest.base?.sha !== main) process.exit(0);
+if (result.state === 'success') {
+  if (!baseBranchNeverChanged(await timeline())) {
+    await report(targetChanged);
+    process.exit(0);
+  }
+  if (await getMain() !== main) process.exit(0);
 }
+await report(result);
+console.log(result.state + ': ' + result.description);
