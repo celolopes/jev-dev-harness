@@ -4,17 +4,19 @@ import { pathToFileURL } from 'node:url';
 import { evaluateReview } from './codex-review-result.mjs';
 import { baseBranchNeverChanged, readAllPages } from './codex-review-eligibility.mjs';
 
-const repository = 'jev-merge-queue-lab/jev-dev-harness';
+// Repository IDs stay stable across GitHub owner transfers and renames.
+// Use the GitHub event's matching canonical name only after validating that ID.
+const repositoryNamePattern = /^[a-z\d_.-]+\/[a-z\d_.-]+$/i;
 const repositoryId = 1379653251;
 const shaPattern = /^[a-f0-9]{40}$/;
 const queueRef = /^refs\/heads\/gh-readonly-queue\/main\/pr-([1-9]\d*)-[a-f0-9]{40}$/;
 
-function validRepository(repo) {
-  return repo?.id === repositoryId && repo.full_name === repository;
+function validRepository(repo, canonicalName) {
+  return repo?.id === repositoryId && repo.full_name === canonicalName;
 }
 
 export function reviewTarget(event, { name, repo, ref, sha }) {
-  if (repo !== repository || !validRepository(event?.repository) || !shaPattern.test(sha)) {
+  if (typeof repo !== 'string' || !repositoryNamePattern.test(repo) || !validRepository(event?.repository, repo) || !shaPattern.test(sha)) {
     throw new Error('Unexpected repository or run commit');
   }
   let number;
@@ -22,7 +24,7 @@ export function reviewTarget(event, { name, repo, ref, sha }) {
   let base;
   if (name === 'pull_request') {
     const pr = event.pull_request;
-    if (!pr || pr.state !== 'open' || pr.draft || pr.base?.ref !== 'main' || !validRepository(pr.base.repo)) {
+    if (!pr || pr.state !== 'open' || pr.draft || pr.base?.ref !== 'main' || !validRepository(pr.base.repo, repo)) {
       throw new Error('Only open, non-draft pull requests to main are eligible');
     }
     number = pr.number;
@@ -54,7 +56,7 @@ export async function verifyQueueReview(event, runtime, request, options = {}) {
   async function checkPR(expectedHead) {
     const pr = await request('/pulls/' + number);
     if (pr.number !== number || pr.state !== 'open' || pr.draft || pr.base?.ref !== 'main' ||
-        !validRepository(pr.base.repo) || !shaPattern.test(pr.head?.sha) ||
+        !validRepository(pr.base.repo, runtime.repo) || !shaPattern.test(pr.head?.sha) ||
         (expectedHead && pr.head.sha !== expectedHead)) {
       throw new Error('The pull request is not eligible or the reviewed head changed');
     }
@@ -105,7 +107,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await verifyQueueReview(event, {
     name: env.GITHUB_EVENT_NAME, repo: env.GITHUB_REPOSITORY, ref: env.GITHUB_REF, sha: env.GITHUB_SHA,
   }, async (path) => {
-    const response = await fetch('https://api.github.com/repos/' + repository + path, {
+    const response = await fetch('https://api.github.com/repos/' + env.GITHUB_REPOSITORY + path, {
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
       headers: {
