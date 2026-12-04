@@ -11,3 +11,5 @@ Only PRs originally targeting `main`, with no base-branch change in their GitHub
 Before requiring the status, dispatch the workflow on main for a test PR and verify the exact SHA and the dedicated App as the source. Select that specific App as the expected status source in the ruleset; do not select Any source or GitHub Actions. Keep the current CI requirement and no bypass. Only then enable repository auto-merge, with opt-in per PR.
 
 To request a fresh review after updating a branch, use the Codex review controls on the pull request and wait for the required status on the new commit.
+
+When validating a new review, compare the status with the latest commit SHA. A green status on an earlier commit does not cover the updated pull request.
