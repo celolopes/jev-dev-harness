@@ -1,0 +1,30 @@
+name: Codex Merge Queue
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  review:
+    name: Codex Code Review / merge queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Checkout the exact GitHub check commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test review and merge group verification
+        run: node --test .github/tests/codex-review-gate.test.mjs .github/tests/codex-review-merge-queue.test.mjs
+      - name: Check target branch and Codex review for this PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/codex-review-merge-queue.mjs
