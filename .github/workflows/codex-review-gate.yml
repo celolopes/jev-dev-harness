@@ -1,0 +1,44 @@
+name: Codex Code Review gate
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  issue_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number to recheck
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: codex-review-pr-${{ github.event.number || github.event.issue.number || inputs.pull_request }}
+  cancel-in-progress: false
+
+jobs:
+  verdict:
+    if: >-
+      github.repository == 'celolopes/jev-dev-harness' &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      statuses: write
+    steps:
+      - name: Checkout only trusted main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Check the verdict policy
+        run: node --test .github/tests/codex-review-gate.test.mjs
+      - name: Publish review status for the exact head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/codex-review-gate.mjs
