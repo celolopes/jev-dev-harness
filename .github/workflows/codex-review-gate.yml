@@ -1,0 +1,53 @@
+name: Codex Code Review gate
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number to recheck
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: codex-review-pr-${{ github.event.number || github.event.issue.number || inputs.pull_request }}
+  cancel-in-progress: false
+
+jobs:
+  verdict:
+    if: >-
+      github.repository == 'celolopes/jev-dev-harness' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    environment: codex-review-publisher
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout only trusted main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Check the verdict policy
+        run: node --test .github/tests/codex-review-gate.test.mjs
+      - name: Get a short-lived token from the review App
+        id: review-app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.JEV_REVIEW_APP_ID }}
+          private-key: ${{ secrets.JEV_REVIEW_APP_PRIVATE_KEY }}
+          permission-statuses: write
+      - name: Publish review status for the exact head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JEV_REVIEW_APP_TOKEN: ${{ steps.review-app.outputs.token }}
+        run: node .github/scripts/codex-review-gate.mjs
