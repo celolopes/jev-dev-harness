@@ -3,6 +3,8 @@ name: Jev CI
 on:
   pull_request:
     branches: [main, master]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   workflow_dispatch:
@@ -45,9 +47,16 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             range="origin/${BASE_REF}...HEAD"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            if ! printf '%s\n' "$GROUP_BASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "Unexpected merge group base SHA" >&2
+              exit 1
+            fi
+            range="${GROUP_BASE_SHA}...HEAD"
           else
             range="HEAD~1"
           fi
