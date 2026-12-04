@@ -9,3 +9,5 @@ The job additionally requires refs/heads/main, checks out the trusted main branc
 Only PRs originally targeting `main`, with no base-branch change in their GitHub timeline, are eligible. Open a fresh PR targeting `main` if the base changed. The reviewed head must include current `main`; the job rechecks the timeline and `main` before publishing success. GitHub commit statuses are attached to a SHA, not a PR. Enable **Require branches to be up to date before merging** in the `main` ruleset to prevent GitHub from merging after the base advances on the strength of an earlier status. Update the branch and wait for Codex to review the new head.
 
 Before requiring the status, dispatch the workflow on main for a test PR and verify the exact SHA and the dedicated App as the source. Select that specific App as the expected status source in the ruleset; do not select Any source or GitHub Actions. Keep the current CI requirement and no bypass. Only then enable repository auto-merge, with opt-in per PR.
+
+To request a fresh review after updating a branch, use the Codex review controls on the pull request and wait for the required status on the new commit.
