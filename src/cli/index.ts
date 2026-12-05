@@ -20,6 +20,7 @@ import { startDashboardServer } from "./dashboard.js";
 import { runDoctorCommand } from "./doctor.js";
 import { runUninstallCommand } from "./uninstall.js";
 import { runVersionCommand } from "./version.js";
+import { runCreateJevPullRequest } from "./pr.js";
 import { checkForUpdates, printUpdateNotification, clearUpdateCache } from "../shared/update-checker.js";
 import { recordTelemetryEvent } from "../shared/telemetry.js";
 import { getHarnessVersion } from "../shared/version.js";
@@ -35,6 +36,15 @@ export function createCli(): Command {
     .name("jev-dev")
     .description("Developer Harness with TypeSafe AI / Jev for AI Coding Agents")
     .version(currentVersion);
+
+  program.command("pr").description("Maintainer-only pull requests for the JEV repository")
+    .command("create")
+    .description("Open a new JEV PR to main and request its protected merge queue")
+    .requiredOption("--head <branch>", "Topic branch already published to the JEV repository")
+    .requiredOption("--title <title>", "Pull request title")
+    .option("--body <text>", "Pull request description")
+    .option("--draft", "Create a draft without requesting the merge queue")
+    .action(runCreateJevPullRequest);
 
   // Explicit delegation bridge: JSON-only, offline-only, no execution or update lookup.
   program.command("delegate").description("Explicit advisory handoff for delegated coding tasks")
@@ -792,6 +802,7 @@ export function createCli(): Command {
   program.hook("postAction", async (_thisCommand, actionCommand) => {
     if (
       actionCommand.parent?.name() !== "delegate" &&
+      actionCommand.parent?.name() !== "pr" &&
       actionCommand.name() !== "mcp" &&
       actionCommand.name() !== "update" &&
       actionCommand.name() !== "version" &&
